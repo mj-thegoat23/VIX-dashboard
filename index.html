@@ -323,6 +323,8 @@ function sparkSVG(vals, color) {
 // =====================================================================
 // Schedule (cron in UTC, displayed in Eastern time)
 // =====================================================================
+const DEFAULT_CRON = "30 15,17,19,21 * * 1-5";
+
 // Expands one cron field ("*", "A,B", "A-B", "*/N", "A-B/N") into the values it matches.
 function parseField(field, min, max) {
   const out = new Set();
@@ -339,7 +341,7 @@ function parseField(field, min, max) {
   return out;
 }
 
-// The schedule from schedule_cron in series.json, parsed once.
+// The schedule from schedule_cron in series.json (or update.yaml default), parsed once.
 let scheduleCron = "";
 let schedule = null;
 function parseSchedule(c) {
@@ -351,9 +353,9 @@ function parseSchedule(c) {
   return schedule;
 }
 
-// Formats a UTC hour/minute as an Eastern time, e.g. "5:30 AM".
-function etTime(utcHour, minute) {
-  const d = new Date();
+// Formats a UTC hour/minute as an Eastern time, e.g. "10:30 AM".
+function etTime(utcHour, minute, refDate = new Date()) {
+  const d = new Date(refDate.getTime());
   d.setUTCHours(utcHour, minute, 0, 0);
   return new Intl.DateTimeFormat("en-US", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" }).format(d);
 }
@@ -376,7 +378,7 @@ function describeCron(c) {
   const zone = etZoneName(probe);
   const weekdaysSorted = [...s.weekdays].sort((a, b) => a - b).join(",");
   const days = weekdaysSorted === "1,2,3,4,5" ? "weekdays" : s.weekdays.size === 7 ? "every day" : "";
-  const times = hours.map(h => etTime(h, minute));
+  const times = hours.map(h => etTime(h, minute, probe));
   const last = times[times.length - 1];
   const at = times.length > 1
     ? `${times.slice(0, -1).map(t => t.replace(/\s?[AP]M$/, "")).join(", ")} and ${last}`
@@ -437,7 +439,7 @@ function startCountdown(c) {
       setTimeout(() => { reloadScheduled = false; load(); }, 90000);
       return;
     }
-    el.textContent = `Next update in ${fmtLeft(ms)}, at ${etTime(next.getUTCHours(), next.getUTCMinutes())} ${etZoneName(next)}`;
+    el.textContent = `Next update in ${fmtLeft(ms)}, at ${etTime(next.getUTCHours(), next.getUTCMinutes(), next)} ${etZoneName(next)}`;
   };
   tick();
   countdownTimer = setInterval(tick, 1000);
@@ -468,8 +470,9 @@ async function loadInner() {
   const meta = document.getElementById("meta");
   const app = document.getElementById("app");
   const { R, updated, cron } = await loadAll();
-  document.getElementById("sched").textContent = describeCron(cron);
-  startCountdown(cron);
+  const activeCron = cron || DEFAULT_CRON;
+  document.getElementById("sched").textContent = describeCron(activeCron);
+  startCountdown(activeCron);
   renderStatus(R);
 
   const d = k => R[k].data;

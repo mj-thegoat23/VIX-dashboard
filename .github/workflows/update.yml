@@ -2,12 +2,17 @@ name: Update market data
 
 on:
   schedule:
-    # Run at 10:30 AM, 12:30 PM, and 2:30 PM and 4:30 PM EST, Monday through Friday.
-    - cron: "30 10,12,14,16 * * 1-5"
-  workflow_dispatch:   # lets you run it manually from the Actions tab
+    # 10:30 AM, 12:30 PM, 2:30 PM, and 4:30 PM EST (UTC-5)
+    # Note: During EDT (Mar–Nov), these will run 1 hour later (11:30 AM – 5:30 PM EDT)
+    - cron: "30 15,17,19,21 * * 1-5"
+  workflow_dispatch:
 
 permissions:
-  contents: write      # needed to commit series.json back to the repo
+  contents: write
+
+concurrency:
+  group: update-market-data
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -35,5 +40,7 @@ jobs:
             echo "No changes to commit."
           else
             git commit -m "Update market data $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase
             git push
           fi
+          
